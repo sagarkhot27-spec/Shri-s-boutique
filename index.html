@@ -36,7 +36,7 @@ button{cursor:pointer}
 <body>
 <style>
 .top{position:sticky;top:0;z-index:5;background:var(--plum);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px}
-.top .mark{width:42px;height:42px;flex:none}
+.top .mark{width:54px;height:54px;flex:none;border-radius:50%;background:#fff;object-fit:contain;padding:1px}
 .top h1{font:400 22px/1.1 var(--display);margin:0;letter-spacing:.2px}
 .top p{margin:2px 0 0;font-size:12.5px;color:#E9D5E2}
 .wrap{padding:16px}
@@ -143,15 +143,7 @@ th{font-size:12.5px;color:var(--muted);font-weight:700}
 <script>
 "use strict";
 /* ---------- logo ---------- */
-const LOGO = (id) => `<svg class="mark" viewBox="0 0 64 64" role="img" aria-label="Shri's Boutique logo">
-<circle cx="32" cy="32" r="30" fill="#FFF8EE"/>
-<circle cx="32" cy="32" r="27.5" fill="none" stroke="#C99A4B" stroke-width="3"/>
-<circle cx="32" cy="32" r="22.5" fill="none" stroke="#A4244F" stroke-width="2" stroke-dasharray="4.2 3.4" stroke-linecap="round"/>
-<path d="M39.5 21c-3.6-4-12.2-3.4-14.3 1.5-2.2 5.2 3 7.6 7.4 9.2 4.7 1.7 8 4.1 6.4 8.6-1.9 5.2-10.7 5.4-14.8 1.2" fill="none" stroke="#4A1238" stroke-width="3.6" stroke-linecap="round"/>
-<path d="M45 12.5 L19 52" stroke="#D9A13B" stroke-width="2.4" stroke-linecap="round"/>
-<ellipse cx="44.2" cy="14.2" rx="1.5" ry="3.2" transform="rotate(33 44.2 14.2)" fill="#FFF8EE" stroke="#D9A13B" stroke-width="1.2"/>
-<circle cx="47.8" cy="46.5" r="3.2" fill="#A4244F"/><circle cx="47.8" cy="46.5" r="1.1" fill="#FFF8EE"/>
-</svg>`;
+const LOGO = () => `<img class="mark" src="logo.png" alt="Shri's Boutique logo">`;
 const STITCH = `<svg class="stitch" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="#D9A13B" stroke-width="2" stroke-dasharray="7 6" stroke-linecap="round" opacity=".55"/><circle cx="60" cy="60" r="38" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" stroke-linecap="round" opacity=".25"/></svg>`;
 const IC = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>',
@@ -526,7 +518,7 @@ document.addEventListener("input", e => { if (e.target.id === "q") { q = e.targe
 /* ---------- start ---------- */
 S = load(); save();
 render();
-(function icon() { try { const svg = LOGO().replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" '); const img = new Image(); img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 180; c.getContext("2d").drawImage(img, 0, 0, 180, 180); const l = document.createElement("link"); l.rel = "apple-touch-icon"; l.href = c.toDataURL("image/png"); document.head.appendChild(l); const f = document.createElement("link"); f.rel = "icon"; f.href = l.href; document.head.appendChild(f); }; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); } catch (e) { } })();
+
 </script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
 </body>
