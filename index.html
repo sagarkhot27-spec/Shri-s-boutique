@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shri's Boutique orders</title>
+<meta name="claude:search" content="Order booking and payment tracker for a boutique that does machine embroidery. A person adds customers and orders, sees the next free stitching date and delivery date based on daily capacity, records advance and balance payments, and follows orders from enquiry to delivery. Phone-first app with a hoop-and-needle logo, bottom tabs and bottom sheets. Also called an embroidery order book or tailoring order manager.">
+<meta name="theme-color" content="#4A1238">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shri's Boutique">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Plan: plum-black ground, madder-red thread as the action colour, gold needle as the single accent.
+     Layout: one column, big date card first, bottom tabs, bottom sheets for forms. */
+  --ink:#2A1A2C; --plum:#4A1238; --madder:#A4244F; --gold:#D9A13B; --sage:#1D6F6B;
+  --bg:#F3EFF4; --card:#FFFFFF; --line:#E2D9E6; --muted:#6B5E72; --soft:#F8F0F4;
+  --warn:#A8520A; --bad:#B3261E; --good:#1D6F6B;
+  --display:"Marcellus", Georgia, serif; --body:"Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#app{max-width:560px;margin:0 auto;min-height:100%;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--plum);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px}
+.top .mark{width:42px;height:42px;flex:none}
+.top h1{font:400 22px/1.1 var(--display);margin:0;letter-spacing:.2px}
+.top p{margin:2px 0 0;font-size:12.5px;color:#E9D5E2}
+.wrap{padding:16px}
+.grid{display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{font:700 15px/1.2 var(--body);margin:20px 0 10px;color:var(--muted)}
+h2:first-child{margin-top:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.wrapx{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+</style>
+
+<div id="app"></div>
+<div id="sheetRoot"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<style>
+.next{background:var(--plum);color:#fff;border:0;border-radius:18px;padding:18px;position:relative;overflow:hidden}
+.next .lab{font-size:13px;color:#E9D5E2}
+.next .date{font:400 34px/1.1 var(--display);margin:4px 0 2px}
+.next .sub{font-size:14.5px;color:#F4E7EF}
+.next .stitch{position:absolute;right:-26px;top:-26px;width:120px;height:120px;opacity:.9}
+.stepper{display:inline-flex;align-items:center;gap:0;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.35)}
+.stepper button{background:rgba(255,255,255,.12);border:0;color:#fff;width:44px;height:44px;font-size:22px}
+.stepper span{min-width:44px;text-align:center;font-weight:800;font-size:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;border:0;background:var(--madder);color:#fff;font-weight:800;font-size:16px;text-decoration:none}
+.btn.gold{background:var(--gold);color:#2A1A2C}
+.btn.ghost{background:transparent;color:var(--madder);border:1.5px solid var(--madder)}
+.btn.quiet{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--bad);border:1.5px solid var(--bad)}
+.btn.block{display:flex;width:100%}
+.btn.sm{min-height:40px;padding:0 14px;font-size:14.5px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tile b{display:block;font:400 26px/1.1 var(--display)}
+.tile span{font-size:13px;color:var(--muted)}
+.tile.alert b{color:var(--bad)}
+.tile.warn b{color:var(--warn)}
+.days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x mandatory}
+.day{flex:none;width:72px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}
+.day .d{font-size:12px;color:var(--muted)}
+.day .n{font:400 20px/1.1 var(--display)}
+.dots{display:flex;gap:3px;justify-content:center;margin-top:6px;min-height:10px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--madder)}
+.dot.free{background:transparent;border:1.5px solid var(--line)}
+.day.full{background:#FBEAEA;border-color:#EBC3C3}
+.day small{font-size:11px;color:var(--muted)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;background:var(--soft);color:var(--plum);white-space:nowrap}
+.pill.ok{background:#DDF0EE;color:var(--good)}
+.pill.warn{background:#FCEBD6;color:var(--warn)}
+.pill.bad{background:#FBE1DF;color:var(--bad)}
+.pill.done{background:#ECE8EE;color:var(--muted)}
+.olist{display:grid;gap:10px}
+.o{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.o .t{font-weight:800}
+.o .m{font-size:13.5px;color:var(--muted)}
+.o .bal{font-weight:800;color:var(--bad)}
+.o .bal.paid{color:var(--good)}
+.o.cancelled{opacity:.55}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:0 14px;font-weight:700;font-size:14.5px}
+.chip[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:#fff}
+input[type=text],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+textarea{min-height:76px}
+label{display:block;font-weight:700;font-size:14px;margin:0 0 4px}
+.f{margin-bottom:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.nav .in{display:flex;width:100%;max-width:560px}
+.nav button{flex:1;border:0;background:none;padding:8px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--muted);min-height:60px}
+.nav button svg{width:24px;height:24px}
+.nav button[aria-current=page]{color:var(--madder)}
+.fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;box-shadow:0 6px 18px rgba(74,18,56,.3);border-radius:999px;min-height:54px;padding:0 20px}
+.shade{position:fixed;inset:0;background:rgba(42,26,44,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:94%;overflow-y:auto;border-radius:20px 20px 0 0;padding:0 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet .hd{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:14px 0 10px;z-index:2}
+.sheet .hd h3{margin:0;font:400 22px/1.1 var(--display)}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:#fff;font-size:22px;border:1px solid var(--line)}
+.preview{background:var(--plum);color:#fff;border-radius:14px;padding:12px 14px;margin:4px 0 14px}
+.preview b{font:400 20px/1.2 var(--display)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border:0}
+.kv span:first-child{color:var(--muted)}
+.kv span:last-child{text-align:right;font-weight:700}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14.5px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
+#toast.on{opacity:1}
+.banner{background:#FFF4DC;border:1px solid #EBCF8C;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.bar{height:10px;border-radius:6px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--madder)}
+.bar.g i{background:var(--good)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+th{font-size:12.5px;color:var(--muted);font-weight:700}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}
+.list-edit{display:grid;gap:8px}
+.list-edit .r{display:grid;grid-template-columns:1fr 96px 44px;gap:8px}
+.mini{width:44px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:18px}
+</style>
+
+<script>
+"use strict";
+/* ---------- logo ---------- */
+const LOGO = (id) => `<svg class="mark" viewBox="0 0 64 64" role="img" aria-label="Shri's Boutique logo">
+<circle cx="32" cy="32" r="30" fill="#FFF8EE"/>
+<circle cx="32" cy="32" r="27.5" fill="none" stroke="#C99A4B" stroke-width="3"/>
+<circle cx="32" cy="32" r="22.5" fill="none" stroke="#A4244F" stroke-width="2" stroke-dasharray="4.2 3.4" stroke-linecap="round"/>
+<path d="M39.5 21c-3.6-4-12.2-3.4-14.3 1.5-2.2 5.2 3 7.6 7.4 9.2 4.7 1.7 8 4.1 6.4 8.6-1.9 5.2-10.7 5.4-14.8 1.2" fill="none" stroke="#4A1238" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M45 12.5 L19 52" stroke="#D9A13B" stroke-width="2.4" stroke-linecap="round"/>
+<ellipse cx="44.2" cy="14.2" rx="1.5" ry="3.2" transform="rotate(33 44.2 14.2)" fill="#FFF8EE" stroke="#D9A13B" stroke-width="1.2"/>
+<circle cx="47.8" cy="46.5" r="3.2" fill="#A4244F"/><circle cx="47.8" cy="46.5" r="1.1" fill="#FFF8EE"/>
+</svg>`;
+const STITCH = `<svg class="stitch" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="#D9A13B" stroke-width="2" stroke-dasharray="7 6" stroke-linecap="round" opacity=".55"/><circle cx="60" cy="60" r="38" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" stroke-linecap="round" opacity=".25"/></svg>`;
+const IC = {
+  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>',
+  list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 5h10M7 9h10M7 5c5 0 7 2 7 4s-2 4-7 4l7 6"/></svg>',
+  people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-4 3-6 6.5-6s5.9 2 6.5 6"/><path d="M16 4.7a3.5 3.5 0 010 6.6M18 14.3c2 .7 3.2 2.600 3.500 5.700"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>'
+};
+
+/* ---------- state ---------- */
+const KEY = "sb_orders_app_v1";
+const STATUSES = ["Enquiry","Confirmed","Code Prep","Ready to Stitch","Stitching","Finishing","Ready for Pickup","Delivered","Cancelled"];
+const MODES = ["Cash","UPI (PhonePe / GPay)","Bank Transfer","Cheque","Other"];
+const RATES0 = [["Blouse – Back Neck",600],["Blouse – Sleeves",400],["Blouse – Neck + Sleeves Set",900],["Saree – Border / Pallu",1500],["Kurti / Churidar – Neck",500],["Dupatta – Border",800],["Lehenga / Skirt – Border",1800],["Monogram / Name",250],["Applique / Patch",350],["Small Logo / Motif",300],["Bridal / Heavy Work",3500],["Other / Custom",0]];
+let S = null, tab = "home", filter = "open", q = "", newSlots = 1, store = null, memOnly = false;
+
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+const today = () => ymd(new Date());
+const diffDays = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
+const fmtD = s => s ? parse(s).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : "—";
+const fmtDY = s => s ? parse(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const inr = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+function fresh() {
+  const t = today();
+  const s = {
+    v: 1, nextNo: 1, sampleMode: true,
+    settings: { firm: "Shri's Boutique", owner: "Seema Khot", mobile: "9035246547", cap: 3, off: "Sunday", lead: 1, finish: 1, gst: 0, holidays: [], rates: RATES0.map(([n, r]) => ({ n, r })) },
+    customers: [], orders: []
+  };
+  const cs = [["Sample – Anita", "9000000001"], ["Sample – Rekha", "9000000002"], ["Sample – Pooja", "9000000003"]];
+  cs.forEach(([name, mobile]) => s.customers.push({ id: uid(), name, mobile, area: "", note: "" }));
+  const mk = (ci, design, type, qty, slots, rate, adv, status) => {
+    const o = { id: uid(), no: "SB-" + String(s.nextNo++).padStart(4, "0"), date: t, cust: s.customers[ci].id, design, type, qty, slots, rate: rate ?? "", extra: 0, disc: 0, need: "", status, deliveredOn: "", fixed: "", note: "Sample order", payments: [], sample: true };
+    if (adv) o.payments.push({ id: uid(), date: t, amount: adv, mode: "Cash", note: "Advance" });
+    s.orders.push(o);
+  };
+  mk(0, "p5584", "Blouse – Back Neck", 1, 1, "", 300, "Confirmed");
+  mk(1, "p5585", "Saree – Border / Pallu", 1, 2, 1400, 0, "Confirmed");
+  mk(2, "p5586", "Dupatta – Border", 1, 1, "", 400, "Code Prep");
+  return s;
+}
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s && s.settings && Array.isArray(s.orders)) return s; } } catch (e) { memOnly = true; }
+  return fresh();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { memOnly = true; } }
+
+/* ---------- logic ---------- */
+const offSet = () => new Set(S.settings.off === "Saturday & Sunday" ? [0, 6] : S.settings.off === "None" ? [] : [0]);
+const holSet = () => new Set(S.settings.holidays);
+function isWork(s) { return !offSet().has(parse(s).getDay()) && !holSet().has(s); }
+function addWork(s, n) { let d = s, c = 0, g = 0; while (c < n && g < 800) { d = addDays(d, 1); g++; if (isWork(d)) c++; } return d; }
+const firstWork = s => addWork(addDays(s, -1), 1);
+const earliest = b => addWork(addDays(b, -1), Number(S.settings.lead) + 1);
+const slotsOf = o => o.status === "Cancelled" ? 0 : Math.max(1, Number(o.slots) || 1);
+function schedule(orders) {
+  const cap = Math.max(1, Number(S.settings.cap) || 1);
+  let stD = "", stU = 0; const out = {};
+  for (const o of orders) {
+    const sl = slotsOf(o);
+    if (!sl) { out[o.id] = ""; continue; }
+    const cand = stD && stD > earliest(o.date) ? stD : earliest(o.date);
+    const used = cand === stD ? stU : 0;
+    const chain = (used === 0 || used + sl <= cap) ? cand : addWork(cand, 1);
+    if (o.fixed) { out[o.id] = o.fixed; continue; }
+    stU = (chain === stD ? stU : 0) + sl; stD = chain; out[o.id] = chain;
+  }
+  return { out, stD, stU, cap };
+}
+function nextSlot(n) {
+  const sc = schedule(S.orders);
+  const e0 = earliest(today());
+  const cand = sc.stD && sc.stD > e0 ? sc.stD : e0;
+  const used = cand === sc.stD ? sc.stU : 0;
+  const date = (used === 0 || used + n <= sc.cap) ? cand : addWork(cand, 1);
+  const left = Math.max(0, (date === cand ? sc.cap - used : sc.cap) - n);
+  return { date, left, deliver: addWork(date, Number(S.settings.finish)) };
+}
+const rateOf = o => o.rate !== "" && o.rate != null ? Number(o.rate) : ((S.settings.rates.find(r => r.n === o.type) || {}).r || 0);
+const totalOf = o => Math.round((Math.max(1, Number(o.qty) || 1) * rateOf(o) + (Number(o.extra) || 0) - (Number(o.disc) || 0)) * (1 + (Number(S.settings.gst) || 0) / 100));
+const paidOf = o => (o.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+const balOf = o => totalOf(o) - paidOf(o);
+const custOf = id => S.customers.find(c => c.id === id) || { name: "Walk-in", mobile: "" };
+function view() {
+  const sc = schedule(S.orders), t = today(), res = [];
+  for (const o of S.orders) {
+    const prod = sc.out[o.id] || "";
+    const del = prod ? addWork(prod, Number(S.settings.finish)) : "";
+    let flag = "";
+    if (o.status === "Cancelled") flag = "Cancelled";
+    else if (o.status === "Delivered" || o.deliveredOn) flag = "Delivered";
+    else if (del < t) flag = "Overdue";
+    else if (del === t) flag = "Due today";
+    else if (o.need && del > o.need) flag = "Late for needed date";
+    else if (diffDays(del, t) <= 2) flag = "Due soon";
+    else flag = "On track";
+    res.push({ o, prod, del, flag, total: totalOf(o), paid: paidOf(o), bal: balOf(o), cust: custOf(o.cust) });
+  }
+  return res;
+}
+const isOpen = v => v.flag !== "Delivered" && v.flag !== "Cancelled";
+const flagCls = f => ({ "Overdue": "bad", "Late for needed date": "bad", "Due today": "warn", "Due soon": "warn", "On track": "ok", "Delivered": "done", "Cancelled": "done" }[f] || "");
+
+/* ---------- ui helpers ---------- */
+let toastT;
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2200); }
+const $ = id => document.getElementById(id);
+function waLink(mobile, text) {
+  let d = String(mobile || "").replace(/\D/g, ""); if (d.length === 10) d = "91" + d;
+  return d.length >= 11 ? "https://wa.me/" + d + "?text=" + encodeURIComponent(text) : "";
+}
+function openSheet(title, html, onReady) {
+  closeSheet();
+  const r = $("sheetRoot");
+  r.innerHTML = `<div class="shade" id="shade"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h3>${esc(title)}</h3><button class="x" data-act="close" aria-label="Close">×</button></div>${html}</div></div>`;
+  $("shade").addEventListener("click", e => { if (e.target.id === "shade") closeSheet(); });
+  if (onReady) onReady();
+}
+function closeSheet() { $("sheetRoot").innerHTML = ""; }
+function confirmBox(msg, yesLabel, cb) {
+  openSheet("Are you sure?", `<p>${esc(msg)}</p><div class="grid"><button class="btn danger block" id="cbYes">${esc(yesLabel)}</button><button class="btn quiet block" data-act="close">Cancel</button></div>`, () => { $("cbYes").onclick = () => { closeSheet(); cb(); }; });
+}
+
+/* ---------- screens ---------- */
+function render() {
+  const s = S.settings;
+  const nav = [["home", "Home", IC.home], ["orders", "Orders", IC.list], ["money", "Money", IC.money], ["people", "Customers", IC.people], ["more", "Settings", IC.gear]];
+  const body = { home: vHome, orders: vOrders, money: vMoney, people: vPeople, more: vMore }[tab]();
+  $("app").innerHTML = `<header class="top">${LOGO()}<div><h1>${esc(s.firm)}</h1><p>${esc(s.owner)} · ${esc(s.mobile)}</p></div></header><main class="wrap">${S.sampleMode ? `<div class="banner"><b>Sample data.</b> These 3 orders show how the app works. <button class="btn sm gold" data-act="clearSamples" style="margin-left:6px">Clear samples &amp; start</button></div>` : ""}${memOnly ? `<div class="banner">This browser is not saving data. Use Settings → Backup to keep a copy.</div>` : ""}${body}</main>
+  ${tab !== "more" ? `<button class="btn fab" data-act="newOrder" aria-label="New order">+ New order</button>` : ""}
+  <nav class="nav" aria-label="Main"><div class="in">${nav.map(([k, l, i]) => `<button data-act="tab" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ""}>${i}<span>${l}</span></button>`).join("")}</div></nav>`;
+}
+function vHome() {
+  const vs = view(), t = today(), ns = nextSlot(newSlots), cap = Math.max(1, Number(S.settings.cap) || 1);
+  const open = vs.filter(isOpen);
+  const list = vs.filter(v => isOpen(v) && v.prod === firstWork(t));
+  const due = vs.filter(v => v.flag === "Due today" || v.flag === "Due soon").length;
+  const late = vs.filter(v => v.flag === "Overdue" || v.flag === "Late for needed date").length;
+  const toCollect = vs.filter(v => v.flag !== "Cancelled").reduce((a, v) => a + Math.max(0, v.bal), 0);
+  // capacity strip
+  const days = []; let d = firstWork(t);
+  for (let i = 0; i < 14; i++) { days.push(d); d = addWork(d, 1); }
+  const booked = {}; vs.forEach(v => { if (v.prod && v.flag !== "Cancelled") booked[v.prod] = (booked[v.prod] || 0) + slotsOf(v.o); });
+  const strip = days.map(x => { const b = booked[x] || 0; const dots = Array.from({ length: Math.max(cap, b) }, (_, i) => `<i class="dot ${i < b ? "" : "free"}"></i>`).join(""); const dt = parse(x); return `<div class="day ${b >= cap ? "full" : ""}"><div class="d">${dt.toLocaleDateString("en-IN", { weekday: "short" })}</div><div class="n">${dt.getDate()}</div><div class="dots">${dots}</div><small>${b >= cap ? "Full" : (cap - b) + " free"}</small></div>`; }).join("");
+  return `<section class="next" aria-label="Next booking">${STITCH}
+    <div class="lab">Next free stitching date</div>
+    <div class="date">${esc(fmtD(ns.date))}</div>
+    <div class="sub">Promise delivery by <b>${esc(fmtD(ns.deliver))}</b> · ${ns.left} slot${ns.left === 1 ? "" : "s"} still free that day</div>
+    <div class="row wrapx between" style="margin-top:14px"><div class="row"><span class="small">Order size</span><div class="stepper"><button data-act="slots" data-d="-1" aria-label="Fewer slots">−</button><span aria-live="polite">${newSlots}</span><button data-act="slots" data-d="1" aria-label="More slots">+</button></div></div><button class="btn gold" data-act="newOrder">Book this order</button></div>
+    <div class="small" style="margin-top:8px;color:#E9D5E2">1 slot is a normal order. A big order can take 2 or 3.</div>
+  </section>
+  <h2>Today at a glance</h2>
+  <div class="tiles">
+    <div class="tile"><b>${open.length}</b><span>Open orders</span></div>
+    <div class="tile ${due ? "warn" : ""}"><b>${due}</b><span>Due today or in 2 days</span></div>
+    <div class="tile ${late ? "alert" : ""}"><b>${late}</b><span>Late orders</span></div>
+    <div class="tile"><b>${inr(toCollect)}</b><span>Balance to collect</span></div>
+  </div>
+  <h2>Stitching list for ${esc(fmtD(firstWork(t)))}</h2>
+  ${list.length ? `<div class="olist">${list.map(orderCard).join("")}</div>` : `<div class="card empty">Nothing booked for this day yet.</div>`}
+  <h2>Next 14 working days</h2>
+  <div class="days" tabindex="0" aria-label="Capacity by day">${strip}</div>
+  <div class="small muted">Filled dot = booked slot. Empty ring = free slot.</div>`;
+}
+function orderCard(v) {
+  const o = v.o;
+  return `<button class="o ${o.status === "Cancelled" ? "cancelled" : ""}" data-act="open" data-id="${o.id}">
+    <div class="row between"><span class="t">${esc(v.cust.name)}</span><span class="pill ${flagCls(v.flag)}">${esc(v.flag)}</span></div>
+    <div class="m">${esc(o.no)} · ${esc(o.design || "no design ref")} · ${esc(o.type)}${Number(o.qty) > 1 ? " × " + esc(o.qty) : ""}</div>
+    <div class="row between" style="margin-top:6px"><span class="m">Stitch ${esc(fmtD(v.prod))} · Deliver ${esc(fmtD(v.del))}</span><span class="bal ${v.bal <= 0 ? "paid" : ""}">${v.bal <= 0 ? "Paid" : inr(v.bal) + " due"}</span></div>
+    <div class="row between" style="margin-top:4px"><span class="pill">${esc(o.status)}</span><span class="m">${inr(v.total)}</span></div>
+  </button>`;
+}
+function vOrders() {
+  const vs = view().slice().reverse();
+  const f = { open: v => isOpen(v), due: v => ["Due today", "Due soon", "Overdue", "Late for needed date"].includes(v.flag), unpaid: v => v.flag !== "Cancelled" && v.bal > 0, done: v => v.flag === "Delivered", all: () => true }[filter];
+  const qq = q.trim().toLowerCase();
+  const rows = vs.filter(f).filter(v => !qq || (v.cust.name + " " + v.o.no + " " + v.o.design + " " + v.o.type + " " + v.cust.mobile).toLowerCase().includes(qq));
+  const chips = [["open", "Open"], ["due", "Due soon"], ["unpaid", "Payment pending"], ["done", "Delivered"], ["all", "All"]];
+  return `<div class="f"><label for="q" class="small muted">Search name, order no. or design</label><input id="q" type="text" value="${esc(q)}" autocomplete="off"></div>
+  <div class="chips" role="group" aria-label="Filter">${chips.map(([k, l]) => `<button class="chip" data-act="filter" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
+  ${rows.length ? `<div class="olist" id="olist">${rows.map(orderCard).join("")}</div>` : `<div class="card empty">No orders here yet.<br>Tap <b>+ New order</b> to add one.</div>`}`;
+}
+function vMoney() {
+  const vs = view().filter(v => v.flag !== "Cancelled");
+  const billed = vs.reduce((a, v) => a + v.total, 0), paid = vs.reduce((a, v) => a + v.paid, 0), bal = billed - paid;
+  const owing = vs.filter(v => v.bal > 0).sort((a, b) => (b.flag === "Delivered") - (a.flag === "Delivered") || b.bal - a.bal);
+  const chase = owing.filter(v => v.flag === "Delivered").reduce((a, v) => a + v.bal, 0);
+  const months = []; const n = new Date();
+  for (let i = 5; i >= 0; i--) { const d = new Date(n.getFullYear(), n.getMonth() - i, 1); months.push({ k: d.getFullYear() + "-" + pad(d.getMonth() + 1), l: d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), b: 0, c: 0, n: 0 }); }
+  vs.forEach(v => { const m = months.find(x => x.k === v.o.date.slice(0, 7)); if (m) { m.b += v.total; m.n++; } (v.o.payments || []).forEach(p => { const mm = months.find(x => x.k === (p.date || "").slice(0, 7)); if (mm) mm.c += Number(p.amount) || 0; }); });
+  const mx = Math.max(1, ...months.map(m => m.b));
+  const byType = {}; vs.forEach(v => { const t = v.o.type; byType[t] = byType[t] || { n: 0, b: 0 }; byType[t].n++; byType[t].b += v.total; });
+  const types = Object.entries(byType).sort((a, b) => b[1].b - a[1].b);
+  return `<div class="tiles">
+    <div class="tile"><b>${inr(billed)}</b><span>Total billed</span></div>
+    <div class="tile"><b>${inr(paid)}</b><span>Received</span></div>
+    <div class="tile ${bal > 0 ? "warn" : ""}"><b>${inr(bal)}</b><span>Balance to collect</span></div>
+    <div class="tile ${chase > 0 ? "alert" : ""}"><b>${inr(chase)}</b><span>Delivered, not yet paid</span></div></div>
+  <h2>Who owes money</h2>
+  ${owing.length ? `<div class="olist">${owing.map(orderCard).join("")}</div>` : `<div class="card empty">All paid up.</div>`}
+  <h2>Last 6 months</h2>
+  <div class="card"><table><tr><th>Month</th><th>Orders</th><th>Billed</th><th>Received</th></tr>${months.map(m => `<tr><td>${m.l}</td><td>${m.n}</td><td>${inr(m.b)}</td><td>${inr(m.c)}</td></tr>`).join("")}</table>
+  <div style="margin-top:10px">${months.map(m => `<div class="row small" style="margin:4px 0"><span style="width:48px">${m.l}</span><div class="bar grow"><i style="width:${Math.round(m.b / mx * 100)}%"></i></div></div>`).join("")}</div></div>
+  <h2>By type of work</h2>
+  <div class="card">${types.length ? `<table><tr><th>Work</th><th>Orders</th><th>Billed</th></tr>${types.map(([t, x]) => `<tr><td>${esc(t)}</td><td>${x.n}</td><td>${inr(x.b)}</td></tr>`).join("")}</table>` : `<div class="empty">No orders yet.</div>`}</div>`;
+}
+function vPeople() {
+  const vs = view().filter(v => v.flag !== "Cancelled");
+  const rows = S.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => {
+    const mine = vs.filter(v => v.o.cust === c.id); const bal = mine.reduce((a, v) => a + Math.max(0, v.bal), 0);
+    return `<button class="o" data-act="editCust" data-id="${c.id}"><div class="row between"><span class="t">${esc(c.name)}</span>${bal > 0 ? `<span class="bal">${inr(bal)} due</span>` : `<span class="pill ok">${mine.length} order${mine.length === 1 ? "" : "s"}</span>`}</div><div class="m">${esc(c.mobile || "No mobile")}${c.area ? " · " + esc(c.area) : ""}</div></button>`;
+  }).join("");
+  return `<div class="row between"><h2 style="margin:0">Customers</h2><button class="btn sm" data-act="newCust">+ Add</button></div><div style="height:10px"></div>${rows ? `<div class="olist">${rows}</div>` : `<div class="card empty">No customers yet. They are added when you book an order, or tap + Add.</div>`}`;
+}
+function vMore() {
+  const s = S.settings;
+  return `<h2>Booking rules</h2><div class="card">
+   <div class="two"><div class="f"><label for="s_cap">Orders per day</label><input id="s_cap" type="number" inputmode="numeric" min="1" value="${esc(s.cap)}"></div>
+   <div class="f"><label for="s_off">Weekly off</label><select id="s_off">${["Sunday", "Saturday & Sunday", "None"].map(x => `<option ${s.off === x ? "selected" : ""}>${x}</option>`).join("")}</select></div></div>
+   <div class="two"><div class="f"><label for="s_lead">Days before stitching starts</label><input id="s_lead" type="number" inputmode="numeric" min="0" value="${esc(s.lead)}"></div>
+   <div class="f"><label for="s_fin">Days for finishing</label><input id="s_fin" type="number" inputmode="numeric" min="0" value="${esc(s.finish)}"></div></div>
+   <div class="f"><label for="s_gst">GST % on bills (0 if none)</label><input id="s_gst" type="number" inputmode="decimal" min="0" value="${esc(s.gst)}"></div>
+   <button class="btn block" data-act="saveRules">Save booking rules</button></div>
+  <h2>Shop holidays</h2><div class="card">
+   <div class="row wrapx" style="margin-bottom:10px">${s.holidays.length ? s.holidays.slice().sort().map(h => `<span class="pill">${esc(fmtDY(h))} <button data-act="delHol" data-d="${h}" aria-label="Remove ${esc(h)}" style="border:0;background:none;font-weight:800">×</button></span>`).join("") : '<span class="muted small">No holidays added. Booking dates skip them.</span>'}</div>
+   <div class="row"><input id="holDate" type="date" aria-label="Holiday date"><button class="btn sm" data-act="addHol">Add</button></div></div>
+  <h2>Price list</h2><div class="card"><div class="list-edit" id="rates">${s.rates.map((r, i) => `<div class="r"><input type="text" data-rn="${i}" value="${esc(r.n)}" aria-label="Work name"><input type="number" inputmode="numeric" data-rr="${i}" value="${esc(r.r)}" aria-label="Rate"><button class="mini" data-act="delRate" data-i="${i}" aria-label="Delete">×</button></div>`).join("")}</div>
+   <div class="row" style="margin-top:10px"><button class="btn quiet sm grow" data-act="addRate">+ Add work type</button><button class="btn sm grow" data-act="saveRates">Save prices</button></div>
+   <p class="small muted">These are example prices. Change them to your own.</p></div>
+  <h2>Shop details</h2><div class="card">
+   <div class="f"><label for="s_firm">Shop name</label><input id="s_firm" type="text" value="${esc(s.firm)}"></div>
+   <div class="two"><div class="f"><label for="s_owner">Owner</label><input id="s_owner" type="text" value="${esc(s.owner)}"></div><div class="f"><label for="s_mob">Mobile</label><input id="s_mob" type="tel" value="${esc(s.mobile)}"></div></div>
+   <button class="btn block" data-act="saveShop">Save details</button></div>
+  <h2>Backup</h2><div class="card"><p class="small muted" style="margin-top:0">Your orders are stored on this phone only. Copy a backup now and then, and paste it into WhatsApp "Message yourself" or Notes.</p>
+   <div class="grid"><button class="btn block" data-act="copyBackup">Copy backup</button><button class="btn quiet block" data-act="copyCsv">Copy orders for Excel</button><button class="btn quiet block" data-act="restore">Restore from backup</button><button class="btn danger block" data-act="wipe">Erase everything</button></div></div>
+  <p class="small muted" style="margin:16px 0 0">Shri's Boutique order book. Install: open this page's browser menu and choose Add to Home screen.</p>`;
+}
+
+/* ---------- order form ---------- */
+function orderForm(id) {
+  const ed = id ? S.orders.find(o => o.id === id) : null;
+  const o = ed || { id: "", date: today(), cust: "", design: "", type: S.settings.rates[0] ? S.settings.rates[0].n : "", qty: 1, slots: newSlots, rate: "", extra: 0, disc: 0, need: "", status: "Confirmed", note: "", payments: [], fixed: "" };
+  const custOpts = `<option value="">Choose customer…</option>` + S.customers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}" ${c.id === o.cust ? "selected" : ""}>${esc(c.name)}${c.mobile ? " · " + esc(c.mobile) : ""}</option>`).join("") + `<option value="__new">+ New customer</option>`;
+  const html = `<div class="preview" id="pv"></div>
+  <div class="f"><label for="f_cust">Customer</label><select id="f_cust">${custOpts}</select></div>
+  <div id="newc" hidden class="card" style="margin-bottom:12px"><div class="f"><label for="nc_name">Customer name</label><input id="nc_name" type="text" autocomplete="off"></div><div class="f" style="margin:0"><label for="nc_mob">Mobile number</label><input id="nc_mob" type="tel" inputmode="tel"></div></div>
+  <div class="two"><div class="f"><label for="f_design">Design number</label><input id="f_design" type="text" placeholder="e.g. p5584" value="${esc(o.design)}"></div><div class="f"><label for="f_date">Order date</label><input id="f_date" type="date" value="${esc(o.date)}"></div></div>
+  <div class="f"><label for="f_type">Type of work</label><select id="f_type">${S.settings.rates.map(r => `<option value="${esc(r.n)}" ${r.n === o.type ? "selected" : ""}>${esc(r.n)} — ${inr(r.r)}</option>`).join("")}</select></div>
+  <div class="two"><div class="f"><label for="f_qty">Quantity</label><input id="f_qty" type="number" inputmode="numeric" min="1" value="${esc(o.qty)}"></div><div class="f"><label for="f_slots">Slots it uses</label><input id="f_slots" type="number" inputmode="numeric" min="1" value="${esc(o.slots)}"></div></div>
+  <div class="two"><div class="f"><label for="f_rate">Agreed rate (if different)</label><input id="f_rate" type="number" inputmode="numeric" value="${esc(o.rate)}" placeholder="Price list rate"></div><div class="f"><label for="f_extra">Extra charges</label><input id="f_extra" type="number" inputmode="numeric" value="${esc(o.extra || "")}" placeholder="Digitizing, stones…"></div></div>
+  <div class="two"><div class="f"><label for="f_disc">Discount</label><input id="f_disc" type="number" inputmode="numeric" value="${esc(o.disc || "")}"></div><div class="f"><label for="f_need">Customer needs it by</label><input id="f_need" type="date" value="${esc(o.need)}"></div></div>
+  ${ed ? "" : `<div class="two"><div class="f"><label for="f_adv">Advance received</label><input id="f_adv" type="number" inputmode="numeric" placeholder="0"></div><div class="f"><label for="f_mode">Paid by</label><select id="f_mode">${MODES.map(m => `<option>${esc(m)}</option>`).join("")}</select></div></div>`}
+  <div class="f"><label for="f_fixed">Fix a stitching date (optional)</label><input id="f_fixed" type="date" value="${esc(o.fixed || "")}"></div>
+  <div class="f"><label for="f_note">Notes</label><textarea id="f_note">${esc(o.note)}</textarea></div>
+  <button class="btn block" id="f_save">${ed ? "Save changes" : "Save order"}</button>`;
+  openSheet(ed ? "Edit " + ed.no : "New order", html, () => {
+    const draft = () => ({ id: ed ? ed.id : "__draft", date: $("f_date").value || today(), type: $("f_type").value, qty: $("f_qty").value, slots: $("f_slots").value, rate: $("f_rate").value, extra: $("f_extra").value, disc: $("f_disc").value, need: $("f_need").value, fixed: $("f_fixed").value, status: ed ? ed.status : "Confirmed", payments: ed ? ed.payments : [] });
+    const upd = () => {
+      const d = draft(); const list = ed ? S.orders.map(x => x.id === ed.id ? Object.assign({}, x, d) : x) : S.orders.concat([d]);
+      const sc = schedule(list); const prod = sc.out[d.id]; const del = prod ? addWork(prod, Number(S.settings.finish)) : "";
+      const late = d.need && del && del > d.need;
+      $("pv").innerHTML = `<div style="font-size:13px;color:#E9D5E2">Stitching on</div><b>${esc(fmtD(prod))}</b><div style="font-size:14px">Deliver by <b>${esc(fmtD(del))}</b> · Total <b>${inr(totalOf(d))}</b>${late ? `<div style="color:#FFD6A0;margin-top:4px">Later than the date the customer wants.</div>` : ""}</div>`;
+    };
+    $("sheetRoot").querySelectorAll("input,select,textarea").forEach(el => el.addEventListener("input", upd));
+    $("f_cust").addEventListener("change", () => { $("newc").hidden = $("f_cust").value !== "__new"; });
+    upd();
+    $("f_save").onclick = () => {
+      let cust = $("f_cust").value;
+      if (cust === "__new") {
+        const name = $("nc_name").value.trim(); if (!name) { toast("Enter the customer's name"); $("nc_name").focus(); return; }
+        const c = { id: uid(), name, mobile: $("nc_mob").value.trim(), area: "", note: "" }; S.customers.push(c); cust = c.id;
+      }
+      if (!cust) { toast("Choose a customer"); $("f_cust").focus(); return; }
+      const d = draft();
+      const base = { cust, design: $("f_design").value.trim(), date: d.date, type: d.type, qty: Math.max(1, Number(d.qty) || 1), slots: Math.max(1, Number(d.slots) || 1), rate: d.rate === "" ? "" : Number(d.rate), extra: Number(d.extra) || 0, disc: Number(d.disc) || 0, need: d.need, fixed: d.fixed, note: $("f_note").value.trim() };
+      if (ed) { Object.assign(ed, base); }
+      else {
+        const no = "SB-" + String(S.nextNo++).padStart(4, "0");
+        const no2 = { id: uid(), no, status: "Confirmed", deliveredOn: "", payments: [] }; Object.assign(no2, base);
+        const adv = Number($("f_adv").value) || 0; if (adv > 0) no2.payments.push({ id: uid(), date: today(), amount: adv, mode: $("f_mode").value, note: "Advance" });
+        S.orders.push(no2);
+      }
+      save(); closeSheet(); newSlots = 1; render(); toast(ed ? "Order updated" : "Order saved");
+    };
+  });
+}
+function orderDetail(id) {
+  const v = view().find(x => x.o.id === id); if (!v) return; const o = v.o, c = v.cust;
+  const msgReady = `Namaste ${c.name.replace(/^Sample – /, "")}, your embroidery order ${o.no} (${o.type}) from ${S.settings.firm} is ready for pickup.${v.bal > 0 ? " Balance to pay: " + inr(v.bal) + "." : ""} Thank you! – ${S.settings.owner}`;
+  const msgBook = `Namaste ${c.name.replace(/^Sample – /, "")}, your embroidery order ${o.no} (${o.type}) is booked. Stitching on ${fmtD(v.prod)}, ready by ${fmtD(v.del)}. Total ${inr(v.total)}${v.paid ? ", received " + inr(v.paid) : ""}. – ${S.settings.firm}`;
+  const wa1 = waLink(c.mobile, msgBook), wa2 = waLink(c.mobile, msgReady);
+  const html = `<div class="card"><div class="row between"><span class="t" style="font-weight:800">${esc(c.name)}</span><span class="pill ${flagCls(v.flag)}">${esc(v.flag)}</span></div>
+   <div class="kv"><span>Mobile</span><span>${esc(c.mobile || "—")}</span></div>
+   <div class="kv"><span>Design</span><span>${esc(o.design || "—")}</span></div>
+   <div class="kv"><span>Work</span><span>${esc(o.type)}${Number(o.qty) > 1 ? " × " + esc(o.qty) : ""}</span></div>
+   <div class="kv"><span>Ordered</span><span>${esc(fmtDY(o.date))}</span></div>
+   <div class="kv"><span>Stitching</span><span>${esc(fmtD(v.prod))}${o.fixed ? " (fixed)" : ""}</span></div>
+   <div class="kv"><span>Deliver by</span><span>${esc(fmtD(v.del))}</span></div>
+   ${o.need ? `<div class="kv"><span>Customer needs it</span><span>${esc(fmtD(o.need))}</span></div>` : ""}
+   <div class="kv"><span>Total</span><span>${inr(v.total)}</span></div>
+   <div class="kv"><span>Received</span><span>${inr(v.paid)}</span></div>
+   <div class="kv"><span>Balance</span><span style="color:${v.bal > 0 ? "var(--bad)" : "var(--good)"}">${v.bal > 0 ? inr(v.bal) : "Paid"}</span></div>
+   ${o.note ? `<div class="kv"><span>Notes</span><span>${esc(o.note)}</span></div>` : ""}</div>
+  <h2>Status</h2><div class="f"><label for="d_status" class="small muted">Change as the work moves</label><select id="d_status">${STATUSES.map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+  <h2>Payments</h2><div class="card">${(o.payments || []).length ? o.payments.map(p => `<div class="kv"><span>${esc(fmtDY(p.date))} · ${esc(p.mode)}</span><span>${inr(p.amount)} <button data-act="delPay" data-id="${o.id}" data-p="${p.id}" aria-label="Delete payment" style="border:0;background:none;color:var(--bad);font-weight:800">×</button></span></div>`).join("") : `<div class="muted small">No payment yet.</div>`}
+   <div class="two" style="margin-top:12px"><div class="f" style="margin:0"><label for="p_amt">Amount received</label><input id="p_amt" type="number" inputmode="numeric" value="${v.bal > 0 ? v.bal : ""}"></div><div class="f" style="margin:0"><label for="p_mode">Paid by</label><select id="p_mode">${MODES.map(m => `<option>${esc(m)}</option>`).join("")}</select></div></div>
+   <button class="btn block" style="margin-top:10px" id="p_add">Add payment</button></div>
+  <h2>Message customer</h2><div class="grid">${wa1 ? `<a class="btn quiet block" href="${wa1}" target="_blank" rel="noopener">WhatsApp: order booked</a><a class="btn quiet block" href="${wa2}" target="_blank" rel="noopener">WhatsApp: order ready</a>` : `<div class="muted small">Add a 10-digit mobile number to the customer to send WhatsApp messages.</div>`}</div>
+  <div class="row" style="margin-top:18px"><button class="btn ghost grow" data-act="editOrder" data-id="${o.id}">Edit order</button><button class="btn danger grow" data-act="delOrder" data-id="${o.id}">Delete</button></div>`;
+  openSheet(o.no, html, () => {
+    $("d_status").onchange = () => { o.status = $("d_status").value; if (o.status === "Delivered" && !o.deliveredOn) o.deliveredOn = today(); if (o.status !== "Delivered") o.deliveredOn = ""; save(); render(); orderDetail(id); toast("Status: " + o.status); };
+    $("p_add").onclick = () => { const a = Number($("p_amt").value); if (!(a > 0)) { toast("Enter the amount received"); return; } o.payments.push({ id: uid(), date: today(), amount: a, mode: $("p_mode").value, note: "" }); save(); render(); orderDetail(id); toast("Payment added"); };
+  });
+}
+function custForm(id) {
+  const c = id ? S.customers.find(x => x.id === id) : { name: "", mobile: "", area: "", note: "" };
+  openSheet(id ? "Edit customer" : "New customer", `<div class="f"><label for="c_name">Name</label><input id="c_name" type="text" value="${esc(c.name)}"></div><div class="f"><label for="c_mob">Mobile</label><input id="c_mob" type="tel" inputmode="tel" value="${esc(c.mobile)}"></div><div class="f"><label for="c_area">Area</label><input id="c_area" type="text" value="${esc(c.area)}"></div><div class="f"><label for="c_note">Notes (likes, measurements)</label><textarea id="c_note">${esc(c.note)}</textarea></div><button class="btn block" id="c_save">Save customer</button>${id ? `<button class="btn danger block" style="margin-top:10px" data-act="delCust" data-id="${id}">Delete customer</button>` : ""}`, () => {
+    $("c_save").onclick = () => { const name = $("c_name").value.trim(); if (!name) { toast("Enter a name"); return; } const d = { name, mobile: $("c_mob").value.trim(), area: $("c_area").value.trim(), note: $("c_note").value.trim() }; if (id) Object.assign(c, d); else S.customers.push(Object.assign({ id: uid() }, d)); save(); closeSheet(); render(); toast("Customer saved"); };
+  });
+}
+
+/* ---------- actions ---------- */
+function backupText() { return "SBBACKUP1:" + JSON.stringify(S); }
+function csvText() {
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const head = ["Order No", "Order Date", "Customer", "Mobile", "Design", "Work", "Qty", "Stitching Date", "Delivery Date", "Status", "Total", "Paid", "Balance"];
+  return [head.map(q).join(",")].concat(view().map(v => [v.o.no, v.o.date, v.cust.name, v.cust.mobile, v.o.design, v.o.type, v.o.qty, v.prod, v.del, v.o.status, v.total, v.paid, v.bal].map(q).join(","))).join("\n");
+}
+async function copyText(t, label) {
+  try { await navigator.clipboard.writeText(t); toast(label + " copied"); return; } catch (e) { }
+  openSheet("Copy manually", `<p class="small muted">Select all the text below and copy it.</p><textarea id="mc" style="min-height:200px" readonly>${esc(t)}</textarea>`, () => { const a = $("mc"); a.focus(); a.select(); });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act, id = b.dataset.id;
+  switch (a) {
+    case "close": closeSheet(); break;
+    case "tab": tab = b.dataset.tab; render(); scrollTo(0, 0); break;
+    case "slots": newSlots = Math.min(8, Math.max(1, newSlots + Number(b.dataset.d))); render(); break;
+    case "newOrder": orderForm(); break;
+    case "open": orderDetail(id); break;
+    case "editOrder": orderForm(id); break;
+    case "filter": filter = b.dataset.f; render(); break;
+    case "delOrder": confirmBox("Delete this order and its payments? This cannot be undone.", "Delete order", () => { S.orders = S.orders.filter(o => o.id !== id); save(); render(); toast("Order deleted"); }); break;
+    case "delPay": { const o = S.orders.find(x => x.id === id); o.payments = o.payments.filter(p => p.id !== b.dataset.p); save(); render(); orderDetail(id); break; }
+    case "newCust": custForm(); break;
+    case "editCust": custForm(id); break;
+    case "delCust": if (S.orders.some(o => o.cust === id)) { toast("This customer has orders. Delete those first."); break; } S.customers = S.customers.filter(c => c.id !== id); save(); closeSheet(); render(); break;
+    case "clearSamples": confirmBox("Remove the 3 sample orders and sample customers?", "Remove samples", () => { S.orders = S.orders.filter(o => !o.sample); S.customers = S.customers.filter(c => !/^Sample – /.test(c.name)); S.sampleMode = false; S.nextNo = Math.max(1, ...S.orders.map(o => Number(o.no.slice(3)) + 1), 1); save(); render(); toast("Ready for your first real order"); }); break;
+    case "saveRules": { const s = S.settings; s.cap = Math.max(1, Number($("s_cap").value) || 3); s.off = $("s_off").value; s.lead = Math.max(0, Number($("s_lead").value) || 0); s.finish = Math.max(0, Number($("s_fin").value) || 0); s.gst = Math.max(0, Number($("s_gst").value) || 0); save(); toast("Booking rules saved"); break; }
+    case "addHol": { const d = $("holDate").value; if (d && !S.settings.holidays.includes(d)) { S.settings.holidays.push(d); save(); render(); } break; }
+    case "delHol": S.settings.holidays = S.settings.holidays.filter(h => h !== b.dataset.d); save(); render(); break;
+    case "addRate": syncRates(); S.settings.rates.push({ n: "New work", r: 0 }); render(); break;
+    case "delRate": syncRates(); S.settings.rates.splice(Number(b.dataset.i), 1); save(); render(); break;
+    case "saveRates": syncRates(); save(); toast("Prices saved"); break;
+    case "saveShop": { const s = S.settings; s.firm = $("s_firm").value.trim() || s.firm; s.owner = $("s_owner").value.trim(); s.mobile = $("s_mob").value.trim(); save(); render(); toast("Details saved"); break; }
+    case "copyBackup": copyText(backupText(), "Backup"); break;
+    case "copyCsv": copyText(csvText(), "Orders"); break;
+    case "restore": openSheet("Restore from backup", `<p class="small muted">Paste the backup text you copied earlier. This replaces what is on this phone.</p><textarea id="rb" style="min-height:160px"></textarea><button class="btn block" style="margin-top:12px" id="rbGo">Restore</button>`, () => { $("rbGo").onclick = () => { try { const t = $("rb").value.trim().replace(/^SBBACKUP1:/, ""); const s = JSON.parse(t); if (!s.settings || !Array.isArray(s.orders) || !Array.isArray(s.customers)) throw 0; S = s; save(); closeSheet(); tab = "home"; render(); toast("Backup restored"); } catch (er) { toast("That text is not a valid backup"); } }; }); break;
+    case "wipe": confirmBox("Erase all orders, customers and settings on this phone?", "Erase everything", () => { S = fresh(); S.sampleMode = false; S.orders = []; S.customers = []; S.nextNo = 1; save(); render(); toast("Erased"); }); break;
+  }
+});
+function syncRates() { document.querySelectorAll("[data-rn]").forEach(el => { const i = Number(el.dataset.rn); if (S.settings.rates[i]) S.settings.rates[i].n = el.value.trim() || "Work"; }); document.querySelectorAll("[data-rr]").forEach(el => { const i = Number(el.dataset.rr); if (S.settings.rates[i]) S.settings.rates[i].r = Number(el.value) || 0; }); }
+document.addEventListener("input", e => { if (e.target.id === "q") { q = e.target.value; const pos = e.target.selectionStart; render(); const n = $("q"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
+
+/* ---------- start ---------- */
+S = load(); save();
+render();
+(function icon() { try { const svg = LOGO().replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" '); const img = new Image(); img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 180; c.getContext("2d").drawImage(img, 0, 0, 180, 180); const l = document.createElement("link"); l.rel = "apple-touch-icon"; l.href = c.toDataURL("image/png"); document.head.appendChild(l); const f = document.createElement("link"); f.rel = "icon"; f.href = l.href; document.head.appendChild(f); }; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); } catch (e) { } })();
+</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
+</body>
+</html>
